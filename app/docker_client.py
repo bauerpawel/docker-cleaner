@@ -85,20 +85,30 @@ class DockerClient:
     # -- odczyt ---------------------------------------------------------------
 
     def list_unused_images(self, scope: str = "dangling") -> List[dict]:
+        # Obraz używany przez kontener (także zatrzymany) nigdy nie jest kandydatem —
+        # również w zakresie "dangling": Docker i tak odrzuci usunięcie (409),
+        # a każdy przebieg kończyłby się błędem.
+        used_ids = self._used_image_ids()
         if scope == "all":
-            images = self._all_unused_images()
+            images = self.client.images.list()
         else:
             images = self.client.images.list(filters={"dangling": True})
-        return [image_info(img) for img in images]
+        return [image_info(img) for img in images if img.id not in used_ids]
 
-    def _all_unused_images(self) -> list:
-        """Obrazy, do których nie odwołuje się żaden kontener (running/stopped)."""
+    def _used_image_ids(self) -> set:
+        """ID obrazów, do których odwołuje się jakikolwiek kontener (running/stopped).
+
+        Czytamy ``attrs["Image"]`` (ID obrazu z listy kontenerów) zamiast
+        ``container.image`` — to drugie robi osobne zapytanie o każdy obraz
+        i rzuca ``ImageNotFound``, gdy obraz kontenera już nie istnieje.
+        """
         used_ids = set()
         for container in self.client.containers.list(all=True):
-            image = getattr(container, "image", None)
-            if image is not None and getattr(image, "id", None):
-                used_ids.add(image.id)
-        return [img for img in self.client.images.list() if img.id not in used_ids]
+            attrs = getattr(container, "attrs", None) or {}
+            image_id = attrs.get("ImageID") or attrs.get("Image")
+            if image_id:
+                used_ids.add(image_id)
+        return used_ids
 
     def disk_usage(self) -> dict:
         return self.client.df()
