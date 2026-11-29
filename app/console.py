@@ -37,7 +37,11 @@ def run_console(settings, runtime, docker_client=None) -> None:
         run_cleanup(client, runtime, data_dir=settings.data_dir)
 
     # Pierwsze czyszczenie od razu po starcie — natychmiastowa informacja zwrotna.
-    job()
+    # RUN_ON_START=false: tylko wg harmonogramu (restart nie usuwa obrazów).
+    if getattr(settings, "run_on_start", True):
+        job()
+    else:
+        logger.info("Pominięto czyszczenie przy starcie (RUN_ON_START=false).")
 
     scheduler = CleanupScheduler(job, timezone=settings.tz)
     scheduler.start(runtime)

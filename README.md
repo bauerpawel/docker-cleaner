@@ -123,6 +123,7 @@ docker compose --profile console up --build     # console mode
 | `AUTO_CLEAN` | `false` (web) / `true` (console) | enables the scheduler |
 | `CLEAN_INTERVAL` | `24h` | cleanup interval when no cron is set (`30m`, `24h`, `7d`, `90s`) |
 | `CLEAN_CRON` | — | cron expression (e.g. `0 3 * * *`); **takes precedence** over the interval |
+| `RUN_ON_START` | `true` | `console` mode: run one cleanup immediately at container start; `false` = only on schedule (a restart or image update does not trigger removals) |
 | `DATA_DIR` | `/data` | directory for `settings.json` and `cleanup.log` (mount as a volume so settings survive restarts) |
 | `TZ` | `UTC` | time zone for cron (e.g. `Europe/Warsaw`) |
 

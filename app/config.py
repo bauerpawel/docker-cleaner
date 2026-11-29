@@ -54,6 +54,10 @@ class Settings(BaseSettings):
     auto_clean: Optional[bool] = None
     clean_interval: str = "24h"
     clean_cron: Optional[str] = None
+    # Tryb konsolowy: czy wykonać czyszczenie od razu po starcie kontenera.
+    # Domyślnie tak (dotychczasowe zachowanie); ``false`` = tylko wg harmonogramu,
+    # więc restart/aktualizacja kontenera nie uruchamia dodatkowego usuwania.
+    run_on_start: bool = True
 
     data_dir: str = "/data"
     tz: str = "UTC"
