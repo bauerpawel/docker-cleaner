@@ -273,3 +273,28 @@ podsumowania zapytaj się czy scalić”.
   `CronTrigger.from_crontab` w APScheduler 3.x liczy dni od poniedziałku = 0:
   `0 3 * * 0` uruchamia się w poniedziałki (cron: niedziela), `0 3 * * 1-5` od wtorku
   do soboty (cron: pon–pt). Nazwy (`sun`, `mon-fri`) działają poprawnie.
+
+### Poprawka błędów crona
+
+- **Prośba:** „Napraw osobnym commitem” (oba błędy, usunięcie croniter).
+- Nowy moduł `app/cron.py` z `crontab_trigger()`: jedyny parser wyrażeń cron, używany
+  przez harmonogram i przez `validate_runtime`. Pole dnia tygodnia jest czytane jak
+  w cronie (`0` i `7` = niedziela, zakresy, listy, `*/n`, zakresy przez koniec tygodnia
+  jak `sat-sun`) i przekazywane do APScheduler jako nazwy dni. Pozostałe pola parsuje
+  APScheduler.
+- `validate_runtime` odrzuca wszystko, czego harmonogram nie uruchomi (`@daily`,
+  `59/15 * * * *`, `1#2`), więc panel zwraca 400 i niczego nie zapisuje.
+- `load_runtime_config` pomija `settings.json`, który nie przechodzi walidacji (np. zapisany
+  przez starszą wersję), z ostrzeżeniem w logu, i używa ustawień z env. Kontener, który
+  wpadł w ten błąd, wstaje po aktualizacji.
+- **croniter usunięty** z `requirements.txt`; razem z nim znika python-dateutil.
+- Zmiana zachowania: kto miał numeryczny dzień tygodnia, dostaje teraz dzień zgodny
+  z cronem (np. `0 3 * * 0` w niedziele zamiast w poniedziałki).
+- Pozostała różnica wobec klasycznego crona, opisana w README i `DOCKERHUB.md`: gdy
+  ustawione są dzień miesiąca i dzień tygodnia, muszą pasować oba (APScheduler), a cron
+  uruchamia przy dowolnym z nich.
+- TDD: najpierw ekstrakcja `crontab_trigger()` bez zmiany zachowania (47/47), potem
+  25 nowych testów (`tests/test_cron.py`, `test_config.py`, `test_web.py`); 14 z nich
+  failowało z oczekiwanych powodów (dzień przesunięty o jeden, `7` odrzucane, 500 w panelu).
+  Po poprawce 72/72 z `-W error::DeprecationWarning`, także w świeżym venv bez croniter.
+  `pip-audit`: brak znanych podatności.

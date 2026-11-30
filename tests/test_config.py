@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from app.config import (
@@ -80,6 +82,26 @@ def test_validate_runtime_accepts_valid_cron():
 def test_validate_runtime_rejects_bad_cron():
     config = RuntimeConfig(clean_cron="not a cron")
     assert validate_runtime(config) is not None
+
+
+@pytest.mark.parametrize("expr", ["@daily", "59/15 * * * *", "0 3 * * 1#2"])
+def test_validate_runtime_rejects_cron_the_scheduler_cannot_run(expr):
+    assert validate_runtime(RuntimeConfig(clean_cron=expr)) is not None
+
+
+def test_validate_runtime_accepts_sunday_as_7():
+    assert validate_runtime(RuntimeConfig(clean_cron="0 3 * * 7")) is None
+
+
+def test_load_runtime_ignores_stored_cron_the_scheduler_cannot_run(tmp_path):
+    # Taki plik mógł zapisać panel przed poprawką walidacji; nie może blokować startu.
+    (tmp_path / "settings.json").write_text(
+        json.dumps({"auto_clean": True, "clean_cron": "@daily"}), encoding="utf-8"
+    )
+    settings = Settings(mode="web", data_dir=str(tmp_path))
+    loaded = load_runtime_config(settings)
+    assert loaded.clean_cron is None
+    assert loaded.auto_clean is False  # domyślne dla trybu web z env
 
 
 def test_validate_runtime_rejects_bad_interval():

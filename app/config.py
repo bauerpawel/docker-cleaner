@@ -10,13 +10,17 @@ Dwie warstwy:
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 from typing import Literal, Optional
 
-from croniter import croniter
 from pydantic import BaseModel
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from .cron import crontab_trigger
+
+logger = logging.getLogger("docker_cleaner.config")
 
 SETTINGS_FILENAME = "settings.json"
 
@@ -130,8 +134,11 @@ def validate_runtime(config: "RuntimeConfig | object") -> Optional[str]:
     except ValueError as exc:
         return f"clean_interval: {exc}"
     if getattr(config, "clean_cron", None):
-        if not croniter.is_valid(config.clean_cron):
-            return f"clean_cron: nieprawidłowe wyrażenie cron {config.clean_cron!r}"
+        # Ten sam parser co w harmonogramie: co przejdzie walidację, da się zaplanować.
+        try:
+            crontab_trigger(config.clean_cron, timezone="UTC")
+        except ValueError as exc:
+            return f"clean_cron: nieprawidłowe wyrażenie cron {config.clean_cron!r} ({exc})"
     return None
 
 
@@ -139,16 +146,22 @@ def load_runtime_config(settings: "Settings") -> "RuntimeConfig":
     """Buduje konfigurację z env i nadpisuje ją wartościami z settings.json."""
     config = RuntimeConfig.from_settings(settings)
     path = settings.settings_path
-    if os.path.isfile(path):
-        try:
-            with open(path, "r", encoding="utf-8") as fh:
-                data = json.load(fh)
-            stored = {k: v for k, v in data.items() if k in RuntimeConfig.model_fields}
-            config = config.model_copy(update=stored)
-        except (json.JSONDecodeError, OSError):
-            # Uszkodzony plik nie powinien blokować startu — używamy env.
-            pass
-    return config
+    if not os.path.isfile(path):
+        return config
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        stored = {k: v for k, v in data.items() if k in RuntimeConfig.model_fields}
+        merged = config.model_copy(update=stored)
+    except (json.JSONDecodeError, OSError):
+        # Uszkodzony plik nie powinien blokować startu — używamy env.
+        return config
+    error = validate_runtime(merged)
+    if error:
+        # Np. wyrażenie cron zapisane przez starszą wersję bez pełnej walidacji.
+        logger.warning("Pominięto %s: %s. Używam ustawień z env.", path, error)
+        return config
+    return merged
 
 
 def save_runtime_config(settings: "Settings", config: "RuntimeConfig") -> None:

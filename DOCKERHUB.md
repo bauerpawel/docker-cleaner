@@ -90,7 +90,7 @@ volumes:
 | `MIN_AGE` | `168h` | only remove images **older** than this threshold; `0h` disables the guard |
 | `AUTO_CLEAN` | `false` (web) / `true` (console) | enables the scheduler |
 | `CLEAN_INTERVAL` | `24h` | cleanup interval when no cron is set (`30m`, `24h`, `7d`, `90s`) |
-| `CLEAN_CRON` | — | cron expression (e.g. `0 3 * * *`); **takes precedence** over the interval |
+| `CLEAN_CRON` | — | 5-field cron expression (e.g. `0 3 * * *`); **takes precedence** over the interval. Day of week: `0`–`7` (0 and 7 = Sunday) or `mon`–`sun`. No aliases such as `@daily`. If both day of month and day of week are set, both must match |
 | `RUN_ON_START` | `true` | `console` mode: run one cleanup immediately at container start; `false` = only on schedule (a restart or image update does not trigger removals). Not in `1.0.1`; included in `latest` / `main` |
 | `DATA_DIR` | `/data` | directory for `settings.json` and `cleanup.log` (mount a volume to persist) |
 | `TZ` | `UTC` | time zone for cron (e.g. `Europe/Warsaw`) |

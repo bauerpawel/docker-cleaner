@@ -120,6 +120,21 @@ def test_update_settings_rejects_bad_cron(tmp_path):
     assert res.status_code == 400
 
 
+def test_update_settings_rejects_cron_the_scheduler_cannot_run(tmp_path):
+    client, _fake, _rt = build_client(tmp_path)
+    with client:
+        res = client.put("/api/settings", json={
+            "auto_clean": True,
+            "clean_scope": "dangling",
+            "clean_build_cache": False,
+            "min_age": "168h",
+            "clean_interval": "24h",
+            "clean_cron": "@daily",
+        })
+    assert res.status_code == 400
+    assert not (tmp_path / "settings.json").exists()
+
+
 def test_basic_auth_required_when_configured(tmp_path):
     client, _fake, _rt = build_client(
         tmp_path,
