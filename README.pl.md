@@ -122,7 +122,7 @@ docker compose --profile console up --build     # tryb konsolowy
 | `MIN_AGE` | `168h` | usuwaj tylko obrazy **starsze** niż próg (chroni świeżo zbudowane); `0h` = bez progu |
 | `AUTO_CLEAN` | `false` (web) / `true` (console) | włącza harmonogram |
 | `CLEAN_INTERVAL` | `24h` | interwał czyszczenia, gdy brak crona (`30m`, `24h`, `7d`, `90s`) |
-| `CLEAN_CRON` | — | wyrażenie cron (np. `0 3 * * *`); **ma pierwszeństwo** przed interwałem |
+| `CLEAN_CRON` | — | wyrażenie cron z 5 polami (np. `0 3 * * *`); **ma pierwszeństwo** przed interwałem. Dzień tygodnia: `0`–`7` (0 i 7 = niedziela) albo `mon`–`sun`. Bez aliasów typu `@daily`. Gdy podasz dzień miesiąca i dzień tygodnia, muszą pasować oba |
 | `RUN_ON_START` | `true` | tryb `console`: jedno czyszczenie od razu po starcie kontenera; `false` = tylko wg harmonogramu (restart lub aktualizacja obrazu nie uruchamia usuwania) |
 | `DATA_DIR` | `/data` | katalog na `settings.json` i `cleanup.log` (zamontuj jako wolumen, aby ustawienia przetrwały restart) |
 | `TZ` | `UTC` | strefa czasu dla crona (np. `Europe/Warsaw`) |

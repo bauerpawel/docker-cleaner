@@ -8,10 +8,10 @@ from typing import Callable, Optional
 from zoneinfo import ZoneInfo
 
 from apscheduler.schedulers.background import BackgroundScheduler
-from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.interval import IntervalTrigger
 
 from .config import parse_duration
+from .cron import crontab_trigger
 
 logger = logging.getLogger("docker_cleaner.scheduler")
 
@@ -36,7 +36,7 @@ class CleanupScheduler:
 
     def _build_trigger(self, config):
         if getattr(config, "clean_cron", None):
-            return CronTrigger.from_crontab(config.clean_cron, timezone=self._tz)
+            return crontab_trigger(config.clean_cron, timezone=self._tz)
         seconds = parse_duration(config.clean_interval)
         return IntervalTrigger(seconds=seconds, timezone=self._tz)
 
