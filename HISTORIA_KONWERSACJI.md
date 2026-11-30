@@ -11,7 +11,7 @@ i kontynuowania ich w kolejnych sesjach. Nowe sesje dopisujemy na końcu pliku.
   więc każdy build dociąga ich najnowsze wersje.
 - CI (`.github/workflows/ci.yml`): testy → build → test dymny → push; automatyczna
   przebudowa 1. i 15. dnia miesiąca.
-- Ostatni audyt CVE: 2026-11-02 — brak znanych podatności w zależnościach Pythona.
+- Ostatni audyt CVE: 2026-11-30 — brak znanych podatności w zależnościach Pythona.
 - Ostatnie wydanie: **1.0.1** (2026-11-02): GitHub Release i tag `v1.0.1` (→ `3b6e6d0`),
   obraz `pbauer/docker-cleaner:1.0.1` = `latest` (`sha256:521aefcbf273`, Python 3.14.10).
 
@@ -201,3 +201,75 @@ podsumowania zapytaj się czy scalić”.
   pytest i ich nie przywraca; lepiej podmienić `console.signal.signal` w teście.
 - `getattr(settings, "run_on_start", True)` w `app/console.py` jest zbędne.
 - Wydać 1.1.0 (nowa opcja + poprawka), żeby zmiany miały własny tag wersji.
+
+## Sesja 2026-11-30: przegląd wersji bibliotek i CVE
+
+**Prośba:** „sprawdź wersje bibliotek, cve, zaktualizuj jeśli potrzeba”.
+**Gałąź:** `claude/deps-2026-11-30`.
+
+### Co sprawdzono i jak
+
+- Pełne drzewo zależności w świeżym venv z Pythonem 3.14.10, porównane z PyPI
+  (`pip list --outdated`), osobno dla obecnego i nowego zestawu.
+- CVE: `pip-audit` 2.10.1 z bazą PyPI i z bazą OSV (tym razem osiągalną) dla obu
+  zestawów. Alerty Dependabota na GitHubie: brak.
+- Obraz bazowy: tagi `python` na Docker Hub. Konfiguracja opublikowanego `latest`
+  (amd64) odczytana z rejestru jako dane, bez uruchamiania.
+- Akcje GitHub: najnowsze wydania z API GitHuba.
+- Changelogi: croniter 7.0.0 (z przewodnikiem „Upgrading to 7.0”), FastAPI 0.163–0.165,
+  uvicorn 0.55.0, pydantic 2.14.4, pydantic-settings 2.16.3, httpx2.
+
+### Wyniki
+
+- **Brak znanych CVE** w obecnym i nowym zestawie (obie bazy). Aktualizacja nie była
+  wymuszona podatnościami.
+- pydantic-settings 2.16.3 naprawia problem bezpieczeństwa bez numeru CVE w chwili
+  sprawdzania: `SecretsSettingsSource` podążał za symlinkami wychodzącymi poza
+  `secrets_dir`. Aplikacja nie używa `secrets_dir` (tylko zmienne środowiskowe),
+  więc problem jej nie dotyczył.
+- croniter 7.0.0 zmienia znaczenie niektórych wyrażeń (np. `59/15`) i odrzuca
+  niektóre wcześniej akceptowane. Aplikacja używa croniter tylko do
+  `croniter.is_valid()` w `validate_runtime`; harmonogram wykonuje APScheduler.
+  Na próbce 13 wyrażeń jedyna różnica 6.2.4 → 7.0.0: odrzucana jest niełamliwa spacja
+  między polami (APScheduler ją akceptuje). Zmiana bezpieczna.
+- FastAPI 0.164 dodaje `max_body_size`, domyślnie `None` (bez limitu, jak dotąd).
+  0.165 dodaje limity formularzy, których panel nie używa.
+- uvicorn 0.55.0: koniec wsparcia Pythona 3.10 (obraz ma 3.14), access log pokazuje
+  ścieżkę tak, jak wysłał ją klient (`raw_path`), szybszy keep-alive.
+- httpx2 2.17.0 jest w changelogu na GitHubie (2026-11-30), ale nie było go jeszcze
+  na PyPI; użyto 2.16.2.
+- `python:3.14-slim` to nadal 3.14.10 (przebudowa 2026-11-27); 3.15.2 dostępny,
+  przejście opcjonalne. Opublikowany `latest` zbudowany 2026-11-30 13:39 UTC
+  z Pythonem 3.14.10 i `apt-get upgrade`.
+- Akcje GitHub na najnowszych wersjach głównych; `peter-evans/dockerhub-description`
+  przypięta do SHA v5.0.0 (najnowsza).
+
+### Zmiany
+
+- `requirements.txt`: fastapi 0.162.0 → 0.165.0, uvicorn 0.54.0 → 0.55.0,
+  croniter 6.2.4 → 7.0.0, pydantic 2.14.3 → 2.14.4, pydantic-settings 2.16.2 → 2.16.3.
+- `requirements-dev.txt`: httpx2 2.16.0 → 2.16.2.
+- Bez zmian: `Dockerfile`, workflowy CI, starlette 1.10.0 (najnowsza).
+
+### Weryfikacja
+
+- `pytest -W error::DeprecationWarning`: 47/47 na nowym i na obecnym zestawie
+  (Python 3.14.10, Windows). `pip check` bez konfliktów.
+- `pip-audit` dla nowego zestawu: brak znanych podatności (PyPI i OSV).
+
+### Ograniczenia tej sesji
+
+- Brak lokalnego Dockera: obraz nie był budowany lokalnie ani skanowany skanerem CVE
+  pakietów systemowych. Build i test dymny wykona CI.
+
+### Znalezione błędy (istniały przed aktualizacją, niezależne od niej)
+
+- **Walidacja crona przepuszcza wyrażenia, których APScheduler nie przyjmuje**
+  (`@daily`, `0 0 * * 7`, `59/15 * * * *`). Sprawdzone: zapis `@daily` w panelu
+  z włączonym `auto_clean` kończy się błędem 500, ale wartość już trafiła do
+  `settings.json`, więc po restarcie aplikacja nie startuje
+  (`ValueError: Wrong number of fields`).
+- **Numeryczny dzień tygodnia działa inaczej niż w cronie.**
+  `CronTrigger.from_crontab` w APScheduler 3.x liczy dni od poniedziałku = 0:
+  `0 3 * * 0` uruchamia się w poniedziałki (cron: niedziela), `0 3 * * 1-5` od wtorku
+  do soboty (cron: pon–pt). Nazwy (`sun`, `mon-fri`) działają poprawnie.
