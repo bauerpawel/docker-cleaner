@@ -91,6 +91,7 @@ volumes:
 | `AUTO_CLEAN` | `false` (web) / `true` (console) | enables the scheduler |
 | `CLEAN_INTERVAL` | `24h` | cleanup interval when no cron is set (`30m`, `24h`, `7d`, `90s`) |
 | `CLEAN_CRON` | — | cron expression (e.g. `0 3 * * *`); **takes precedence** over the interval |
+| `RUN_ON_START` | `true` | `console` mode: run one cleanup immediately at container start; `false` = only on schedule (a restart or image update does not trigger removals). Not in `1.0.1`; included in `latest` / `main` |
 | `DATA_DIR` | `/data` | directory for `settings.json` and `cleanup.log` (mount a volume to persist) |
 | `TZ` | `UTC` | time zone for cron (e.g. `Europe/Warsaw`) |
 

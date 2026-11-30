@@ -149,3 +149,55 @@ FastAPI 0.143.3 → 0.162.0, Starlette 1.8.0 → 1.10.0, Pydantic 2.14.1 → 2.1
 No configuration changes — existing `docker run` / compose setups work as before.
 
 </details>
+
+## Sesja 2026-11-30: przegląd i scalenie PR #2
+
+**Prośba:** „sprawdź na github issue, pr, sprawdź co wnoszą, czego dotyczą po podaniu
+podsumowania zapytaj się czy scalić”.
+
+### Co było otwarte
+
+- Issue: brak.
+- PR #2 od `darkspike1988` (fork, pierwszy wkład): „fix: skip in-use dangling images
+  (409 on every run) + optional RUN_ON_START”, 7 plików, +144/−9, dwa commity.
+
+### Co wnosi PR #2
+
+- **Poprawka:** w zakresie `dangling` kandydatami były też obrazy używane przez kontener
+  (np. zatrzymany). Docker odrzucał je z `409 Conflict` przy każdym przebiegu (u autora
+  124 ze 129 przebiegów z błędami). Nowa metoda `_used_image_ids()` zbiera ID używanych
+  obrazów z `attrs["ImageID"]`/`attrs["Image"]` i filtruje nimi oba zakresy.
+  W źródle docker-py 7.2.0 `Container.image` ustala ID tak samo, ale potem robi
+  `images.get()` (jedno zapytanie na kontener) i rzuca `ImageNotFound`, gdy obrazu
+  już nie ma; stare `getattr(..., None)` tego nie łapało, więc PR usuwa też ten błąd
+  w zakresie `all`.
+- **Nowa opcja `RUN_ON_START`** (domyślnie `true`, czyli bez zmiany zachowania):
+  `false` wyłącza czyszczenie zaraz po starcie w trybie `console`.
+- Testy: 2 nowe w `tests/test_docker_client.py`, 3 w nowym `tests/test_console.py`.
+
+### Weryfikacja i scalenie
+
+- Lokalnie testów z forka nie uruchomiono: tryb auto zablokował wykonanie obcego kodu.
+  Kod przejrzany w całości.
+- **Prośba:** „Zatwierdź CI, scal”, metodą rebase. Run CI dla PR (czekał na
+  zatwierdzenie, `action_required`) zatwierdzony: `test` — 47 passed, `build` pominięty
+  (PR).
+- PR scalony metodą rebase 2026-11-30 13:38 UTC: `6592ae4` (fix) i `053f8d8` (feat)
+  na `main`.
+- CI po scaleniu (push na `main`, commit `053f8d8`) zakończone sukcesem: testy, build,
+  test dymny i publikacja. Na Docker Hub `latest` i `main` to `sha256:a39335a99f63`
+  (2026-11-30 13:40 UTC); `1.0.1` bez zmian (`sha256:521aefcbf273`). Uwaga: każdy push
+  kodu na `main` przesuwa też `latest` (`type=raw,value=latest,enable={{is_default_branch}}`),
+  więc `latest` nie oznacza ostatniego wydania.
+- `RUN_ON_START` dopisany do tabeli zmiennych w `DOCKERHUB.md` z dopiskiem, że nie ma
+  go w `1.0.1`, a jest w `latest` / `main`.
+
+### Do zrobienia / propozycje
+
+- `containers.list(all=True)` w `_used_image_ids()` robi inspect każdego kontenera
+  i rzuca `NotFound`, gdy kontener zniknie w trakcie. Po PR dotyczy to też domyślnego
+  zakresu `dangling`. Poprawka: `sparse=True` (wtedy `attrs` ma `ImageID`).
+- `tests/test_console.py` ustawia prawdziwe handlery `SIGINT`/`SIGTERM` w procesie
+  pytest i ich nie przywraca; lepiej podmienić `console.signal.signal` w teście.
+- `getattr(settings, "run_on_start", True)` w `app/console.py` jest zbędne.
+- Wydać 1.1.0 (nowa opcja + poprawka), żeby zmiany miały własny tag wersji.
