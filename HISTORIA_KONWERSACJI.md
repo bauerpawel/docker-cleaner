@@ -298,3 +298,67 @@ podsumowania zapytaj się czy scalić”.
   failowało z oczekiwanych powodów (dzień przesunięty o jeden, `7` odrzucane, 500 w panelu).
   Po poprawce 72/72 z `-W error::DeprecationWarning`, także w świeżym venv bez croniter.
   `pip-audit`: brak znanych podatności.
+
+## Sesja 2026-12-10: przegląd wersji bibliotek i CVE
+
+**Prośba:** „sprawdź wersje bibliotek, cve, zaktualizuj jeśli potrzeba”.
+**Gałąź:** `claude/deps-2026-12-10`.
+
+### Co sprawdzono i jak
+
+- Pełne drzewo zależności w świeżym venv z Pythonem 3.14.11, porównane z PyPI
+  (`pip list --outdated`), osobno dla obecnego i nowego zestawu.
+- CVE: `pip-audit` 2.10.1 z bazą PyPI i z bazą OSV dla obu zestawów, dla nowego także
+  pełne zainstalowane drzewo. Alerty Dependabota na GitHubie: brak.
+- Obraz bazowy: tagi `python` na Docker Hub i changelog Pythona 3.14.11.
+- Akcje GitHub: najnowsze wydania z API GitHuba; SHA przypiętej
+  `peter-evans/dockerhub-description` porównany z tagiem `v5.0.0`.
+- Changelogi: FastAPI 0.166.0, uvicorn 0.56.0, pydantic-settings 2.16.4,
+  httpx2 2.17.0–2.18.1.
+
+### Wyniki
+
+- **Brak znanych CVE** w obecnym i nowym zestawie bibliotek (obie bazy). Aktualizacja
+  nie była wymuszona podatnościami.
+- pydantic-settings 2.16.4 wzmacnia czytanie plików z `secrets_dir` (kolejne obejście
+  ograniczenia do katalogu, po 2.14.2 i 2.16.3) oraz poprawia źródło CLI i GCP Secret
+  Manager. Aplikacja używa tylko zmiennych środowiskowych (`BaseSettings` bez
+  `secrets_dir` i CLI), więc problemy jej nie dotyczyły.
+- FastAPI 0.166.0: jedna nowość (zależności w lifespan), bez zmian zachowania.
+- uvicorn 0.56.0: nowa opcja `--limit-connection-max-age` (domyślnie wyłączona),
+  `Connection: close` przy zamykaniu połączenia w trakcie shutdownu (h11), poprawki
+  HTTP/2 i sprzątania `--uds`. Aplikacja startuje uvicorn z HTTP/1.1, bez `--uds`.
+- httpx2 2.18.1 (tylko testy, przez `TestClient`): limit długości linii w
+  `iter_lines()`, usuwanie `Proxy-Authorization` przy przekierowaniu do innego
+  originu, cache parsowania URL.
+- **Python 3.14.11** (2026-12-08) zawiera wiele poprawek bezpieczeństwa, m.in. libexpat
+  2.11.0 (kilka CVE), `http.cookies` / `http.cookiejar`, `socket.getaddrinfo()` z bajtem
+  zerowym, nieograniczony wzrost pamięci w asyncio TLS. `python:3.14-slim` wskazuje na
+  3.14.11 od 2026-12-09, a opublikowany `latest` zbudowano 2026-11-30 z 3.14.10.
+  `Dockerfile` używa pływającego tagu `3.14-slim`, więc wystarczy przebudowa: zrobi ją
+  push tej zmiany na `main` albo harmonogram CI 15 grudnia. Tag `1.0.1` na Docker Hub
+  zostaje na starym obrazie, bo CI przebudowuje tylko `main` / `latest`.
+- Python 3.15.3 dostępny; przejście z 3.14 nadal opcjonalne.
+- Akcje GitHub na najnowszych wersjach głównych; `peter-evans/dockerhub-description`
+  przypięta do SHA v5.0.0 (nadal najnowsza, SHA zgodny z tagiem).
+
+### Zmiany
+
+- `requirements.txt`: fastapi 0.165.0 → 0.166.0, uvicorn 0.55.0 → 0.56.0,
+  pydantic-settings 2.16.3 → 2.16.4.
+- `requirements-dev.txt`: httpx2 2.16.2 → 2.18.1 (httpcore2 2.18.1 jako zależność).
+- Bez zmian: `Dockerfile`, workflowy CI, starlette 1.10.0, pydantic 2.14.4, docker 7.2.0,
+  APScheduler 3.11.3, jinja2 3.1.6, tzdata 2026.6 (wszystkie najnowsze).
+
+### Weryfikacja
+
+- `pytest -W error::DeprecationWarning`: 72/72 na nowym zestawie (Python 3.14.11,
+  Windows). `pip check` bez konfliktów, `pip list --outdated` pusty.
+- Aplikacja uruchomiona lokalnie (`MODE=web`) na nowym zestawie: `/healthz` i `/`
+  zwracają 200 (`"docker": false`, bo lokalnie brak Dockera).
+- `pip-audit` dla nowego zestawu: brak znanych podatności (PyPI i OSV).
+
+### Ograniczenia tej sesji
+
+- Brak lokalnego Dockera: obraz nie był budowany lokalnie ani skanowany skanerem CVE
+  pakietów systemowych. Build i test dymny wykona CI.
