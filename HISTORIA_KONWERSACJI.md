@@ -362,3 +362,36 @@ podsumowania zapytaj się czy scalić”.
 
 - Brak lokalnego Dockera: obraz nie był budowany lokalnie ani skanowany skanerem CVE
   pakietów systemowych. Build i test dymny wykona CI.
+
+## Sesja 2026-12-24: przegląd wersji bibliotek i CVE
+
+**Prośba:** „sprawdź wersje bibliotek, cve, zaktualizuj jeśli potrzeba”.
+**Gałąź:** `claude/deps-2026-12-24` (od `origin/main` b5d808b, gdzie wcześniej podniesiono
+fastapi do 0.168.3 i starlette do 1.11.2).
+
+### Wyniki
+
+- **Brak znanych CVE** w zestawie z `main` i w nowym (`pip-audit`, bazy PyPI i OSV, pełne
+  drzewo zależności). Brak alertów Dependabota.
+- starlette 1.11.2 (już na `main`) utwardza dopasowanie tras i `StaticFiles` na Windows,
+  ale nie ma dla tych zmian opublikowanego CVE; 1.10.0 też nie figuruje jako podatna.
+- APScheduler 3.11.4: poprawki `CronTrigger` / `IntervalTrigger` przy zmianie czasu.
+- uvicorn 0.57.0–0.58.0: `--timeout-lame-duck` (domyślnie wyłączone), automatyczny wybór
+  `zttp` / `zuvloop`, jeśli są zainstalowane (tu nie są).
+- FastAPI 0.168.4: drobna poprawka `repr()` i porównywania routerów.
+- httpx2 2.18.2 (tylko testy): poprawki dekodowania odpowiedzi. 2.18.3 wyszło w dniu
+  przeglądu i nie było jeszcze widoczne w `pip list --outdated`.
+- Akcje GitHub: przypięte wersje główne są aktualne. `python:3.14-slim` to nadal 3.14.11.
+
+### Zmiany
+
+- `requirements.txt`: fastapi 0.168.3 → 0.168.4, uvicorn 0.56.0 → 0.58.0,
+  APScheduler 3.11.3 → 3.11.4.
+- `requirements-dev.txt`: httpx2 2.18.1 → 2.18.2.
+
+### Weryfikacja
+
+- `pytest -W error::DeprecationWarning`: 72/72 (Python 3.14.11, Windows), `pip check` czysty.
+- Aplikacja uruchomiona lokalnie (`MODE=web`): `/healthz`, `/` i `/static/app.js` zwracają 200.
+- Brak lokalnego Dockera: obraz nie był budowany ani skanowany pod kątem pakietów
+  systemowych. Build i test dymny wykona CI.
